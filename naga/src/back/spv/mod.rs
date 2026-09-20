@@ -1091,6 +1091,10 @@ pub struct Writer {
     global_variables: HandleVec<crate::GlobalVariable, GlobalVariable>,
     external_textures: crate::FastHashMap<Handle<crate::GlobalVariable>, ExternalTexture>,
     std140_compat_uniform_types: crate::FastHashMap<Handle<crate::Type>, Std140CompatTypeInfo>,
+    /// SPIR-V ids of undecorated clones for Workgroup types that are also used
+    /// by a buffer. Absent, or equal to the default id, means no clone was needed.
+    /// Only populated on SPIR-V 1.4+, where `OpCopyLogical` can convert.
+    workgroup_type_ids: crate::FastHashMap<Handle<crate::Type>, Word>,
     fake_missing_bindings: bool,
     binding_map: BindingMap,
 
