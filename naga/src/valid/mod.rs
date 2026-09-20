@@ -262,6 +262,9 @@ bitflags::bitflags! {
         const UNRESTRICTED_POINTER_PARAMETERS = 1 << 47;
 
         // Free flag slot at 1 << 28
+        /// Support for the `storageFence` and `workgroupFence` built-in
+        /// functions: memory ordering without execution synchronization.
+        const MEMORY_FENCE = 1 << 48;
     }
 }
 
@@ -314,6 +317,7 @@ impl Capabilities {
                 Some(Ext::WgpuBindingArray)
             }
             Self::DEBUG_PRINTF => Some(Ext::WgpuDebugPrintf),
+            Self::MEMORY_FENCE => Some(Ext::WgpuMemoryFence),
             _ => None,
         }
     }

@@ -3456,6 +3456,30 @@ impl<'source, 'temp> Lowerer<'source, 'temp> {
                     );
                     return Ok(None);
                 }
+                "storageFence" => {
+                    ctx.enable_extensions
+                        .require(ImplementedEnableExtension::WgpuMemoryFence, function_span)?;
+                    ctx.prepare_args(arguments, 0, function_span).finish()?;
+
+                    let rctx = ctx.runtime_expression_ctx(function_span)?;
+                    rctx.block.push(
+                        ir::Statement::MemoryBarrier(ir::Barrier::STORAGE),
+                        function_span,
+                    );
+                    return Ok(None);
+                }
+                "workgroupFence" => {
+                    ctx.enable_extensions
+                        .require(ImplementedEnableExtension::WgpuMemoryFence, function_span)?;
+                    ctx.prepare_args(arguments, 0, function_span).finish()?;
+
+                    let rctx = ctx.runtime_expression_ctx(function_span)?;
+                    rctx.block.push(
+                        ir::Statement::MemoryBarrier(ir::Barrier::WORK_GROUP),
+                        function_span,
+                    );
+                    return Ok(None);
+                }
                 "workgroupBarrier" => {
                     ctx.prepare_args(arguments, 0, function_span).finish()?;
 
