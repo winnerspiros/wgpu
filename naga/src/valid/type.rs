@@ -300,6 +300,16 @@ impl super::Validator {
         let mut immediates_compatibility = Ok(());
         let good = match scalar.kind {
             crate::ScalarKind::Bool => scalar.width == crate::BOOL_WIDTH,
+            crate::ScalarKind::BFloat => {
+                if !self.capabilities.contains(Capabilities::SHADER_BFLOAT16) {
+                    return Err(WidthError::MissingCapability {
+                        name: "bf16",
+                        flag: "SHADER_BFLOAT16",
+                    });
+                }
+                immediates_compatibility = Err(ImmediateError::InvalidScalar(scalar));
+                scalar.width == 2
+            }
             crate::ScalarKind::Float => match scalar.width {
                 8 => {
                     if !self.capabilities.contains(Capabilities::FLOAT64) {
@@ -396,8 +406,16 @@ impl super::Validator {
         scalar: crate::Scalar,
         role: crate::CooperativeRole,
     ) -> Result<(), TypeError> {
-        // Allow f16 (width 2) and f32 (width 4) for cooperative matrices
-        if scalar.kind != crate::ScalarKind::Float || (scalar.width != 2 && scalar.width != 4) {
+        if scalar.kind == crate::ScalarKind::BFloat {
+            self.require_type_capability(Capabilities::COOPERATIVE_MATRIX_BFLOAT16)?;
+            let _ = self.check_width(scalar)?;
+        }
+        // Allow f16/bf16 (width 2) and f32 (width 4) for cooperative matrices
+        if !matches!(
+            scalar.kind,
+            crate::ScalarKind::Float | crate::ScalarKind::BFloat
+        ) || (scalar.width != 2 && scalar.width != 4)
+        {
             return Err(TypeError::MatrixElementNotFloat);
         }
         let Some(ref configurations) = self.cooperative_matrix_configurations else {

@@ -265,6 +265,10 @@ bitflags::bitflags! {
         /// Support for the `storageFence` and `workgroupFence` built-in
         /// functions: memory ordering without execution synchronization.
         const MEMORY_FENCE = 1 << 48;
+        /// Support for BF16 storage and conversions.
+        const SHADER_BFLOAT16 = 1 << 49;
+        /// Support for BF16 cooperative-matrix operands.
+        const COOPERATIVE_MATRIX_BFLOAT16 = 1 << 50;
     }
 }
 
@@ -296,6 +300,7 @@ impl Capabilities {
             // NOTE: `SHADER_FLOAT16_IN_FLOAT32` _does not_ require the `f16` extension
             Self::SHADER_FLOAT16 => Some(Ext::F16),
             Self::FLOAT64 => Some(Ext::WgpuF64),
+            Self::SHADER_BFLOAT16 => Some(Ext::WgpuBfloat16),
             Self::SHADER_INT16 => Some(Ext::WgpuInt16),
             Self::SHADER_INT64 => Some(Ext::WgpuInt64),
             Self::CLIP_DISTANCES => Some(Ext::ClipDistances),

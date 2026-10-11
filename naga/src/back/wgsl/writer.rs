@@ -284,6 +284,7 @@ impl<W: Write> Writer<W> {
         struct RequiredEnabled {
             f16: bool,
             f64: bool,
+            bfloat16: bool,
             int16: bool,
             int64: bool,
             dual_source_blending: bool,
@@ -406,6 +407,7 @@ impl<W: Write> Writer<W> {
                 | TypeInner::Matrix { scalar, .. } => {
                     needed.f16 |= scalar == crate::Scalar::F16;
                     needed.f64 |= scalar == crate::Scalar::F64;
+                    needed.bfloat16 |= scalar == crate::Scalar::BF16;
                     needed.int16 |= scalar == crate::Scalar::I16 || scalar == crate::Scalar::U16;
                     needed.int64 |= scalar == crate::Scalar::I64 || scalar == crate::Scalar::U64;
                 }
@@ -417,7 +419,8 @@ impl<W: Write> Writer<W> {
                 TypeInner::Atomic(scalar) => {
                     needed.int64 |= scalar == crate::Scalar::I64 || scalar == crate::Scalar::U64;
                 }
-                TypeInner::CooperativeMatrix { .. } => {
+                TypeInner::CooperativeMatrix { scalar, .. } => {
+                    needed.bfloat16 |= scalar == crate::Scalar::BF16;
                     needed.cooperative_matrix = true;
                 }
                 TypeInner::AccelerationStructure { .. } => {
@@ -493,6 +496,10 @@ impl<W: Write> Writer<W> {
         }
         if needed.f64 {
             writeln!(self.out, "enable wgpu_f64;")?;
+            any_written = true;
+        }
+        if needed.bfloat16 {
+            writeln!(self.out, "enable wgpu_bfloat16;")?;
             any_written = true;
         }
         if needed.int16 {
@@ -1645,6 +1652,7 @@ impl<W: Write> Writer<W> {
 
         match expressions[expr] {
             Expression::Literal(literal) => match literal {
+                crate::Literal::BF16(value) => write!(self.out, "bf16({}f)", value.to_f32())?,
                 crate::Literal::F16(value) => write!(self.out, "{value}h")?,
                 crate::Literal::F32(value) => write!(self.out, "{value}f")?,
                 crate::Literal::U16(value) => write!(self.out, "u16({value})")?,
