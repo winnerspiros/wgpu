@@ -265,10 +265,12 @@ bitflags::bitflags! {
         /// Support for the `storageFence` and `workgroupFence` built-in
         /// functions: memory ordering without execution synchronization.
         const MEMORY_FENCE = 1 << 48;
-        /// Support for BF16 storage and conversions.
+        /// Support for BF16 storage, conversions, and cooperative-matrix operands.
+        /// Vulkan clients must enable both `shaderBFloat16Type` and
+        /// `shaderBFloat16CooperativeMatrix`.
         const SHADER_BFLOAT16 = 1 << 49;
-        /// Support for BF16 cooperative-matrix operands.
-        const COOPERATIVE_MATRIX_BFLOAT16 = 1 << 50;
+        /// Workgroup-scope cooperative matrices with flexible dimensions.
+        const COOPERATIVE_MATRIX_WORKGROUP = 1 << 50;
     }
 }
 
@@ -417,6 +419,8 @@ pub struct ModuleInfo {
     functions: Vec<FunctionInfo>,
     entry_points: Vec<FunctionInfo>,
     const_expression_types: Box<[TypeResolution]>,
+    #[cfg_attr(any(feature = "serialize", feature = "deserialize"), serde(skip))]
+    cooperative_matrix_usage: crate::proc::CooperativeMatrixUsage,
 }
 
 impl ops::Index<Handle<crate::Type>> for ModuleInfo {
@@ -873,6 +877,7 @@ impl Validator {
             entry_points: Vec::with_capacity(module.entry_points.len()),
             const_expression_types: vec![placeholder; module.global_expressions.len()]
                 .into_boxed_slice(),
+            cooperative_matrix_usage: module.cooperative_matrix_usage(),
         };
 
         for (handle, ty) in module.types.iter() {

@@ -124,6 +124,8 @@ pub enum TypeError {
     InvalidArrayBaseType(Handle<crate::Type>),
     #[error("Matrix elements must always be floating-point types")]
     MatrixElementNotFloat,
+    #[error("cooperative matrix shape {columns}x{rows} is not supported")]
+    UnsupportedCooperativeMatrixShape { columns: u32, rows: u32 },
     #[error("cooperative matrix {columns}x{rows} with component type {scalar:?} and role {role:?} is not part of a supported configuration")]
     UnsupportedCooperativeMatrixType {
         columns: u32,
@@ -401,13 +403,14 @@ impl super::Validator {
     /// type is the `A`, `B` or `C` matrix of an allowed configuration.
     pub(super) fn validate_cooperative_matrix_type(
         &self,
-        columns: crate::CooperativeSize,
-        rows: crate::CooperativeSize,
+        columns: u32,
+        rows: u32,
         scalar: crate::Scalar,
         role: crate::CooperativeRole,
+        scope: crate::CooperativeScope,
     ) -> Result<(), TypeError> {
         if scalar.kind == crate::ScalarKind::BFloat {
-            self.require_type_capability(Capabilities::COOPERATIVE_MATRIX_BFLOAT16)?;
+            self.require_type_capability(Capabilities::SHADER_BFLOAT16)?;
             let _ = self.check_width(scalar)?;
         }
         // Allow f16/bf16 (width 2) and f32 (width 4) for cooperative matrices
@@ -418,10 +421,17 @@ impl super::Validator {
         {
             return Err(TypeError::MatrixElementNotFloat);
         }
+        // Workgroup tiles are lowered by Naga, so any non-empty shape works.
+        if scope == crate::CooperativeScope::Workgroup {
+            if columns == 0 || rows == 0 {
+                return Err(TypeError::UnsupportedCooperativeMatrixShape { columns, rows });
+            }
+            return Ok(());
+        }
         let Some(ref configurations) = self.cooperative_matrix_configurations else {
             return Ok(());
         };
-        let ty = (columns as u32, rows as u32, scalar);
+        let ty = (columns, rows, scalar);
         let supported = configurations.iter().any(|config| {
             ty == match role {
                 crate::CooperativeRole::A => (config.k, config.m, config.ab_scalar),
@@ -433,8 +443,8 @@ impl super::Validator {
             Ok(())
         } else {
             Err(TypeError::UnsupportedCooperativeMatrixType {
-                columns: columns as u32,
-                rows: rows as u32,
+                columns,
+                rows,
                 scalar,
                 role,
             })
@@ -515,9 +525,13 @@ impl super::Validator {
                 rows,
                 scalar,
                 role,
+                scope,
             } => {
                 self.require_type_capability(Capabilities::COOPERATIVE_MATRIX)?;
-                self.validate_cooperative_matrix_type(columns, rows, scalar, role)?;
+                if scope == crate::CooperativeScope::Workgroup {
+                    self.require_type_capability(Capabilities::COOPERATIVE_MATRIX_WORKGROUP)?;
+                }
+                self.validate_cooperative_matrix_type(columns, rows, scalar, role, scope)?;
                 TypeInfo::new(
                     TypeFlags::DATA
                         | TypeFlags::SIZED
