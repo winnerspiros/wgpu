@@ -124,6 +124,7 @@ pub struct SpirvOutParameters {
     pub force_point_size: bool,
     pub clamp_frag_depth: bool,
     pub copy_matrix_parameters: bool,
+    pub preserve_f16_denorms: bool,
     pub separate_entry_points: bool,
     #[serde(deserialize_with = "deserialize_binding_map")]
     pub binding_map: naga::back::spv::BindingMap,
@@ -142,6 +143,7 @@ impl Default for SpirvOutParameters {
             force_point_size: false,
             clamp_frag_depth: false,
             copy_matrix_parameters: false,
+            preserve_f16_denorms: false,
             separate_entry_points: false,
             ray_query_initialization_tracking: true,
             use_storage_input_output_16: true,
@@ -169,6 +171,8 @@ impl SpirvOutParameters {
         flags.set(
             spv::WriterFlags::COPY_MATRIX_PARAMETERS,
             self.copy_matrix_parameters,
+            spv::WriterFlags::PRESERVE_F16_DENORMS,
+            self.preserve_f16_denorms,
         );
         naga::back::spv::Options {
             lang_version: (self.version.0, self.version.1),

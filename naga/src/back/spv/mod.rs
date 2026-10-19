@@ -1268,6 +1268,12 @@ bitflags::bitflags! {
         /// `OpFunctionCall` with an `OpFunctionParameter` of matrix type as an
         /// argument.
         const COPY_MATRIX_PARAMETERS = 0x100;
+        /// Preserve IEEE f16 subnormals in every entry point of modules using f16.
+        /// Vulkan requires `shaderDenormPreserveFloat16 == VK_TRUE` and
+        /// `denormBehaviorIndependence == VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_ALL`.
+        /// Below Vulkan 1.2, enable `VK_KHR_shader_float_controls` as well.
+        /// Modules without f16 do not request float controls.
+        const PRESERVE_F16_DENORMS = 0x80;
     }
 }
 
