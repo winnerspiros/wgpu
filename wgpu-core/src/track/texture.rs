@@ -463,6 +463,11 @@ pub(crate) struct TextureTracker {
 }
 
 impl TextureTracker {
+    /// Returns true if transitions are waiting to be drained.
+    pub fn has_pending_transitions(&self) -> bool {
+        !self.temp.is_empty()
+    }
+
     pub fn new(ordered_uses_mask: TextureUses) -> Self {
         Self {
             start_set: TextureStateSet::new(),

@@ -2692,6 +2692,30 @@ pub(super) fn encode_render_pass(
     let encoder = &mut parent_state.raw_encoder;
     let tracker = &mut parent_state.tracker;
 
+    // Merge the pass's usage into the command buffer's tracker up front, so
+    // we can tell whether the pass needs any setup at all. Passes that need
+    // no transitions, query resets, discard fixups or indirect validation
+    // don't get an (empty) internal command buffer recorded in front of them.
+    //
+    // Discard fixups change the tracker themselves, so they keep the original
+    // order: fixups first, then the pass's usage.
+    let has_fixups = !pending_discard_init_fixups.is_empty();
+    if !has_fixups {
+        tracker.buffers.set_from_usage_scope(&scope.buffers);
+        tracker.textures.set_from_usage_scope(&scope.textures);
+    }
+    let needs_pre_pass = has_fixups
+        || !pending_query_resets.is_empty()
+        || tracker.buffers.has_pending_transitions()
+        || tracker.textures.has_pending_transitions()
+        || !indirect_draw_validation_batcher.is_empty()
+        // Only Metal overrides `encode_deferred_multi_draws`; it must always
+        // get the pre-pass.
+        || device.backend() == wgt::Backend::Metal;
+    if !needs_pre_pass {
+        return Ok(());
+    }
+
     {
         let transit = encoder
             .open_pass(hal_label(
@@ -2714,12 +2738,16 @@ pub(super) fn encode_render_pass(
             .reset_queries(transit, parent_state.snatch_guard)
             .map_pass_err(pass_scope)?;
 
-        CommandEncoder::insert_barriers_from_scope(
-            transit,
-            tracker,
-            &scope,
-            parent_state.snatch_guard,
-        );
+        if has_fixups {
+            CommandEncoder::insert_barriers_from_scope(
+                transit,
+                tracker,
+                &scope,
+                parent_state.snatch_guard,
+            );
+        } else {
+            CommandEncoder::drain_barriers(transit, tracker, parent_state.snatch_guard);
+        }
 
         if let Some(ref indirect_validation) = device.indirect_validation {
             indirect_validation
