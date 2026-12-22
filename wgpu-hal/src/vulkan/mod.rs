@@ -12,8 +12,13 @@ We cope with this requirement by the combination of the following ways:
 
 Render passes are cached on the device and kept forever.
 
-Framebuffers are also cached on the device, but they are removed when
-any of the image views (they have) gets removed.
+Framebuffers are cached per command encoder. The cache survives
+`reset_all`, so a renderer that draws into the same views every frame does
+not create a `VkFramebuffer` per pass per frame. Keys hold the unique
+identities of the attachment views, so a destroyed view (whose handle may be
+reused by the driver) can never match again; its framebuffers simply age out
+after `FRAMEBUFFER_CACHE_MAX_AGE` resets without use and are destroyed then
+(destroying a framebuffer after its views is valid Vulkan).
 If Vulkan supports image-less framebuffers,
 then the actual views are excluded from the framebuffer key.
 
@@ -1211,6 +1216,12 @@ struct ResourceIdentity<T> {
     _phantom: PhantomData<T>,
 }
 
+/// Framebuffers unused for this many encoder resets are destroyed.
+const FRAMEBUFFER_CACHE_MAX_AGE: u64 = 16;
+/// Upper bound on cached framebuffers per encoder; when exceeded at reset,
+/// every framebuffer not used since the previous reset is destroyed.
+const FRAMEBUFFER_CACHE_MAX_LEN: usize = 256;
+
 #[derive(Clone, Eq, Hash, PartialEq)]
 struct FramebufferKey {
     raw_pass: vk::RenderPass,
@@ -1289,7 +1300,11 @@ pub struct CommandEncoder {
     /// the given pool & location.
     end_of_pass_timer_query: Option<(vk::QueryPool, u32)>,
 
-    framebuffers: FastHashMap<FramebufferKey, vk::Framebuffer>,
+    /// Cached framebuffers, with the [`Self::reset_generation`] in which
+    /// each was last used. Kept across `reset_all`; see the module docs.
+    framebuffers: FastHashMap<FramebufferKey, (vk::Framebuffer, u64)>,
+    /// Number of `reset_all` calls so far; used to age out framebuffers.
+    reset_generation: u64,
     temp_texture_views: FastHashMap<TempTextureViewKey, IdentifiedTextureView>,
 
     counters: Arc<wgt::HalCounters>,
@@ -1316,7 +1331,7 @@ impl Drop for CommandEncoder {
             self.device.raw.destroy_command_pool(self.raw, None);
         }
 
-        for (_, fb) in self.framebuffers.drain() {
+        for (_, (fb, _)) in self.framebuffers.drain() {
             unsafe { self.device.raw.destroy_framebuffer(fb, None) };
         }
 

@@ -171,7 +171,11 @@ impl super::CommandEncoder {
         key: super::FramebufferKey,
     ) -> Result<vk::Framebuffer, crate::DeviceError> {
         Ok(match self.framebuffers.entry(key) {
-            Entry::Occupied(e) => *e.get(),
+            Entry::Occupied(mut e) => {
+                let entry = e.get_mut();
+                entry.1 = self.reset_generation;
+                entry.0
+            }
             Entry::Vacant(e) => {
                 let super::FramebufferKey {
                     raw_pass,
@@ -188,7 +192,7 @@ impl super::CommandEncoder {
                     .attachments(attachment_views);
 
                 let raw = unsafe { self.device.raw.create_framebuffer(&vk_info, None).unwrap() };
-                *e.insert(raw)
+                e.insert((raw, self.reset_generation)).0
             }
         })
     }
@@ -302,10 +306,26 @@ impl crate::CommandEncoder for super::CommandEncoder {
         self.free
             .extend(cmd_bufs.into_iter().map(|cmd_buf| cmd_buf.raw));
         self.free.append(&mut self.discarded);
-        // Delete framebuffers from the framebuffer cache
-        for (_, framebuffer) in self.framebuffers.drain() {
-            unsafe { self.device.raw.destroy_framebuffer(framebuffer, None) };
-        }
+        // Keep framebuffers that were used recently, so steady-state rendering
+        // doesn't create a `VkFramebuffer` for every pass of every frame.
+        // All command buffers recorded with this encoder are done executing,
+        // so destroying the others is safe.
+        let generation = self.reset_generation;
+        let max_age = if self.framebuffers.len() > super::FRAMEBUFFER_CACHE_MAX_LEN {
+            0
+        } else {
+            super::FRAMEBUFFER_CACHE_MAX_AGE
+        };
+        let device = &self.device;
+        self.framebuffers
+            .retain(|_, &mut (framebuffer, last_used)| {
+                let keep = generation - last_used <= max_age;
+                if !keep {
+                    unsafe { device.raw.destroy_framebuffer(framebuffer, None) };
+                }
+                keep
+            });
+        self.reset_generation += 1;
         let _ = unsafe {
             self.device
                 .raw
