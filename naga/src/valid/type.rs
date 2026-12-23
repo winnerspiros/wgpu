@@ -428,6 +428,10 @@ impl super::Validator {
             }
             return Ok(());
         }
+        // Subgroup tiles map onto hardware shapes, which are 8 or 16 wide.
+        if !matches!(columns, 8 | 16) || !matches!(rows, 8 | 16) {
+            return Err(TypeError::UnsupportedCooperativeMatrixShape { columns, rows });
+        }
         let Some(ref configurations) = self.cooperative_matrix_configurations else {
             return Ok(());
         };

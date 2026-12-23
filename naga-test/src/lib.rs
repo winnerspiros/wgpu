@@ -171,6 +171,8 @@ impl SpirvOutParameters {
         flags.set(
             spv::WriterFlags::COPY_MATRIX_PARAMETERS,
             self.copy_matrix_parameters,
+        );
+        flags.set(
             spv::WriterFlags::PRESERVE_F16_DENORMS,
             self.preserve_f16_denorms,
         );

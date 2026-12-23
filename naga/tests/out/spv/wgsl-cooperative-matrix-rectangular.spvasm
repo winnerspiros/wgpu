@@ -3,15 +3,15 @@
 ; Generator: rspirv
 ; Bound: 67
 OpCapability Shader
+OpCapability VulkanMemoryModel
 OpCapability Float16
 OpCapability StorageBuffer16BitAccess
 OpCapability UniformAndStorageBuffer16BitAccess
 OpCapability StorageInputOutput16
 OpCapability CooperativeMatrixKHR
-OpCapability VulkanMemoryModel
+OpExtension "SPV_KHR_vulkan_memory_model"
 OpExtension "SPV_KHR_16bit_storage"
 OpExtension "SPV_KHR_cooperative_matrix"
-OpExtension "SPV_KHR_vulkan_memory_model"
 %1 = OpExtInstImport "GLSL.std.450"
 OpMemoryModel Logical Vulkan
 OpEntryPoint GLCompute %21 "tile_16x8" %14 %17
@@ -73,14 +73,14 @@ OpBranch %31
 %38 = OpAccessChain  %32  %25 %24
 %39 = OpCooperativeMatrixLoadKHR  %37  %38 %34 %10
 %41 = OpAccessChain  %40  %27 %24
-%42 = OpCooperativeMatrixLoadKHR  %7  %41 %34 %11
+%42 = OpCooperativeMatrixLoadKHR  %7  %41 %34 %11 NonPrivatePointer
 OpStore %28 %42
 %43 = OpLoad  %7  %28
 %44 = OpCooperativeMatrixMulAddKHR  %7  %36 %39 %43
 OpStore %28 %44
 %45 = OpLoad  %7  %28
 %46 = OpAccessChain  %40  %27 %24
-OpCooperativeMatrixStoreKHR %46 %45 %34 %11
+OpCooperativeMatrixStoreKHR %46 %45 %34 %11 NonPrivatePointer
 OpReturn
 OpFunctionEnd
 %48 = OpFunction  %2  None %22
@@ -95,13 +95,13 @@ OpBranch %54
 %59 = OpAccessChain  %32  %49 %24
 %60 = OpCooperativeMatrixLoadKHR  %58  %59 %34 %10
 %61 = OpAccessChain  %40  %50 %24
-%62 = OpCooperativeMatrixLoadKHR  %13  %61 %34 %10
+%62 = OpCooperativeMatrixLoadKHR  %13  %61 %34 %10 NonPrivatePointer
 OpStore %51 %62
 %63 = OpLoad  %13  %51
 %64 = OpCooperativeMatrixMulAddKHR  %13  %57 %60 %63
 OpStore %51 %64
 %65 = OpLoad  %13  %51
 %66 = OpAccessChain  %40  %50 %24
-OpCooperativeMatrixStoreKHR %66 %65 %34 %10
+OpCooperativeMatrixStoreKHR %66 %65 %34 %10 NonPrivatePointer
 OpReturn
 OpFunctionEnd
